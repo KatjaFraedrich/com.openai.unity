@@ -125,9 +125,8 @@ namespace OpenAI.Live
                 {
                     try
                     {
-                        T @event = default;
-                        lock (eventLock) { if (events.TryDequeue(out var dequeuedEvent) && dequeuedEvent is T typedEvent) { @event = typedEvent; } }
-                        if (@event != null) { sessionEvent(@event); }
+                        // Drain a bounded batch so audio and text can keep up at low rendering FPS.
+                        for (int i = 0; i < 128 && !cancellationToken.IsCancellationRequested; i++) { ILiveEvent queuedEvent; lock (eventLock) { if (!events.TryDequeue(out queuedEvent)) break; } if (queuedEvent is T typedEvent) sessionEvent(typedEvent); }
                         await Task.Yield();
                     }
                     catch (Exception e)
@@ -176,13 +175,17 @@ namespace OpenAI.Live
 
             if (EnableDebug && @event is not LiveInputAudioAppendRequest) { Debug.Log(payload); }
 
+            lock (eventLock) { if (collectEvents) { events.Enqueue(clientEvent); } }
+
+            // Audio appends have no acknowledgement; skip response listeners and timeout allocation.
+            if (@event is LiveInputAudioAppendRequest) { await websocketClient.SendAsync(payload, cancellationToken).ConfigureAwait(false); return null; }
+
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(EventTimeout));
             using var eventCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, cts.Token);
             var tcs = new TaskCompletionSource<ILiveServerEvent>();
             eventCts.Token.Register(() => tcs.TrySetCanceled());
             OnEventReceived += EventCallback;
 
-            lock (eventLock) { if (collectEvents) { events.Enqueue(clientEvent); } }
 
             var eventId = Guid.NewGuid().ToString("N");
             if (EnableDebug && @event is not LiveInputAudioAppendRequest) { Debug.Log($"[{eventId}] sending {clientEvent.Type}"); }

@@ -10,21 +10,22 @@ namespace OpenAI
     {
         [Preserve]
         [JsonConstructor]
-        internal PromptTokensDetails(
-            [JsonProperty("cached_tokens")] int? cachedTokens,
-            [JsonProperty("audio_tokens")] int? audioTokens,
-            [JsonProperty("text_tokens")] int? textTokens,
-            [JsonProperty("image_tokens")] int? imageTokens)
+        internal PromptTokensDetails([JsonProperty("cached_tokens")] int? cachedTokens, [JsonProperty("audio_tokens")] int? audioTokens, [JsonProperty("text_tokens")] int? textTokens, [JsonProperty("image_tokens")] int? imageTokens, [JsonProperty("cache_write_tokens")] int? cacheWriteTokens = null)
         {
             AudioTokens = audioTokens;
             CachedTokens = cachedTokens;
             TextTokens = textTokens;
             ImageTokens = imageTokens;
+            CacheWriteTokens = cacheWriteTokens;
         }
 
         [Preserve]
         [JsonProperty("cached_tokens")]
         public int? CachedTokens { get; }
+
+        [Preserve]
+        [JsonProperty("cache_write_tokens")]
+        public int? CacheWriteTokens { get; }
 
         [Preserve]
         [JsonProperty("audio_tokens")]
@@ -39,11 +40,6 @@ namespace OpenAI
         public int? ImageTokens { get; }
 
         [Preserve]
-        public static PromptTokensDetails operator +(PromptTokensDetails a, PromptTokensDetails b)
-            => new(
-                (a?.CachedTokens ?? 0) + (b?.CachedTokens ?? 0),
-                (a?.AudioTokens ?? 0) + (b?.AudioTokens ?? 0),
-                (a?.TextTokens ?? 0) + (b?.TextTokens ?? 0),
-                (a?.ImageTokens ?? 0) + (b?.ImageTokens ?? 0));
+        public static PromptTokensDetails operator +(PromptTokensDetails a, PromptTokensDetails b) => new((a?.CachedTokens ?? 0) + (b?.CachedTokens ?? 0), (a?.AudioTokens ?? 0) + (b?.AudioTokens ?? 0), (a?.TextTokens ?? 0) + (b?.TextTokens ?? 0), (a?.ImageTokens ?? 0) + (b?.ImageTokens ?? 0), (a?.CacheWriteTokens.HasValue == true || b?.CacheWriteTokens.HasValue == true) ? (a?.CacheWriteTokens ?? 0) + (b?.CacheWriteTokens ?? 0) : (int?)null);
     }
 }

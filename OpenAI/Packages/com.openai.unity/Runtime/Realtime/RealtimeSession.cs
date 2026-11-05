@@ -1,4 +1,4 @@
-﻿// Licensed under the MIT License. See LICENSE in the project root for license information.
+// Licensed under the MIT License. See LICENSE in the project root for license information.
 
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -223,20 +223,19 @@ namespace OpenAI.Realtime
                 {
                     try
                     {
-                        T @event = default;
-
-                        lock (eventLock)
+                        // Audio chunks can arrive faster than Unity frames on mobile devices.
+                        // Drain a bounded batch so recognition events cannot fall behind them.
+                        for (var i = 0; i < 128 && !cancellationToken.IsCancellationRequested; i++)
                         {
-                            if (events.TryDequeue(out var dequeuedEvent) &&
-                                dequeuedEvent is T typedEvent)
+                            IRealtimeEvent queuedEvent;
+                            lock (eventLock)
                             {
-                                @event = typedEvent;
+                                if (!events.TryDequeue(out queuedEvent))
+                                    break;
                             }
-                        }
 
-                        if (@event != null)
-                        {
-                            sessionEvent(@event);
+                            if (queuedEvent is T typedEvent)
+                                sessionEvent(typedEvent);
                         }
 
                         await Task.Yield();
@@ -309,7 +308,7 @@ namespace OpenAI.Realtime
             }
 
             IClientEvent clientEvent = @event;
-            var typedPayload = JObject.FromObject(clientEvent, OpenAIClient.JsonSerializer);
+            var typedPayload = JObject.FromObject(clientEvent, JsonSerializer.Create(OpenAIClient.JsonSerializationOptions));
             var payloadObject = new JObject();
             RequestPayloadUtility.ApplyJsonOverrides(payloadObject, requestOverrideJsonObjects);
             RequestPayloadUtility.MergeInto(payloadObject, typedPayload);
@@ -323,12 +322,6 @@ namespace OpenAI.Realtime
                 }
             }
 
-            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(EventTimeout));
-            using var eventCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, cts.Token);
-            var tcs = new TaskCompletionSource<IServerEvent>();
-            eventCts.Token.Register(() => tcs.TrySetCanceled());
-            OnEventReceived += EventCallback;
-
             lock (eventLock)
             {
                 if (collectEvents)
@@ -336,6 +329,18 @@ namespace OpenAI.Realtime
                     events.Enqueue(clientEvent);
                 }
             }
+            // Appends have no acknowledgement: do not register a response listener or timeout.
+            if (@event is InputAudioBufferAppendRequest)
+            {
+                await websocketClient.SendAsync(payload, cancellationToken).ConfigureAwait(false);
+                return null;
+            }
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(EventTimeout));
+            using var eventCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, cts.Token);
+            var tcs = new TaskCompletionSource<IServerEvent>();
+            eventCts.Token.Register(() => tcs.TrySetCanceled());
+            OnEventReceived += EventCallback;
+
 
             var eventId = Guid.NewGuid().ToString("N");
 
@@ -357,11 +362,6 @@ namespace OpenAI.Realtime
                 }
             }
 
-            if (@event is InputAudioBufferAppendRequest)
-            {
-                // no response for this client event
-                return null;
-            }
 
             var response = await tcs.Task.WithCancellation(eventCts.Token).ConfigureAwait(true);
 
