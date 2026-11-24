@@ -149,6 +149,13 @@ namespace OpenAI.Realtime
             var sessionPayload = new JObject();
             RequestPayloadUtility.ApplyJsonOverrides(sessionPayload, sessionOverrideJsonObjects);
             RequestPayloadUtility.MergeInto(sessionPayload, typedSessionPayload);
+
+            // The merge drops null values; client-side turn detection needs an explicit "turn_detection": null.
+            if (configuration.VoiceActivityDetectionSettings is DisabledVAD && sessionPayload["audio"]?["input"] is JObject sessionInput)
+            {
+                sessionInput["turn_detection"] = JValue.CreateNull();
+            }
+
             var request = new ClientSecretRequest(clientSecret.ExpiresAfter, sessionPayload);
             var payload = JsonConvert.SerializeObject(request, OpenAIClient.JsonSerializationOptions);
             var clientSecretUrl = GetUrl("/client_secrets");

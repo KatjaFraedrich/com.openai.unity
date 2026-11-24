@@ -62,7 +62,15 @@ namespace OpenAI
                 ["format"] = RealtimeSessionConfigurationConverter.WriteAudioFormat(value.InputAudioFormat)
             };
             RealtimeSessionConfigurationConverter.WriteIfNotNull(input, "transcription", value.TranscriptionSettings == null ? null : JToken.FromObject(value.TranscriptionSettings, serializer));
-            RealtimeSessionConfigurationConverter.WriteIfNotNull(input, "turn_detection", value.VoiceActivityDetectionSettings == null ? null : JToken.FromObject(value.VoiceActivityDetectionSettings, serializer));
+            if (value.VoiceActivityDetectionSettings is DisabledVAD)
+            {
+                // Explicit null: client-side turn detection (required by models without server VAD, e.g. gpt-live-transcribe).
+                input["turn_detection"] = JValue.CreateNull();
+            }
+            else
+            {
+                RealtimeSessionConfigurationConverter.WriteIfNotNull(input, "turn_detection", value.VoiceActivityDetectionSettings == null ? null : JToken.FromObject(value.VoiceActivityDetectionSettings, serializer));
+            }
             RealtimeSessionConfigurationConverter.WriteIfNotNull(input, "noise_reduction", value.InputAudioNoiseReduction == null ? null : JToken.FromObject(value.InputAudioNoiseReduction, serializer));
 
             json["audio"] = new JObject
