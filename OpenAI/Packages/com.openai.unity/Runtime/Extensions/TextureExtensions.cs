@@ -20,7 +20,7 @@ namespace OpenAI.Extensions
     {
         internal static async Task<(Texture2D, Uri)> ConvertFromBase64Async(string b64, bool debug, CancellationToken cancellationToken)
         {
-            using var imageData = NativeArrayExtensions.FromBase64String(b64, Allocator.Persistent);
+            using var imageData = global::Utilities.Extensions.NativeArrayExtensions.FromBase64String(b64, Allocator.Persistent);
 #if PLATFORM_WEBGL
             var texture = new Texture2D(2, 2);
 #if UNITY_6000_0_OR_NEWER

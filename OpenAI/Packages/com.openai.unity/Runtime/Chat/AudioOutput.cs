@@ -52,7 +52,7 @@ namespace OpenAI.Chat
                 if (!audioData.HasValue ||
                     audioData.Value.Length == 0)
                 {
-                    audioData = NativeArrayExtensions.FromBase64String(Data, Allocator.Persistent);
+                    audioData = global::Utilities.Extensions.NativeArrayExtensions.FromBase64String(Data, Allocator.Persistent);
                 }
 
                 return audioData.Value;

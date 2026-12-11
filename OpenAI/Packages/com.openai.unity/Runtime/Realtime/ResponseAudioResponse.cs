@@ -80,7 +80,7 @@ namespace OpenAI.Realtime
         [Preserve]
         [JsonIgnore]
         public NativeArray<float> AudioSamples
-            => audioSamples ??= PCMEncoder.Decode(NativeArrayExtensions.FromBase64String(Delta), inputSampleRate: 24000, outputSampleRate: AudioSettings.outputSampleRate);
+            => audioSamples ??= PCMEncoder.Decode(global::Utilities.Extensions.NativeArrayExtensions.FromBase64String(Delta), inputSampleRate: 24000, outputSampleRate: AudioSettings.outputSampleRate);
         private NativeArray<float>? audioSamples;
 
         [Preserve]
